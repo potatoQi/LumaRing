@@ -10,8 +10,7 @@ enum AppLanguage: String, CaseIterable {
     var locale: Locale { Locale(identifier: rawValue) }
 
     static func load(from defaults: UserDefaults) -> AppLanguage {
-        // Preserve the interface language of existing installations.
-        defaults.string(forKey: preferenceKey).flatMap(AppLanguage.init(rawValue:)) ?? .simplifiedChinese
+        defaults.string(forKey: preferenceKey).flatMap(AppLanguage.init(rawValue:)) ?? .english
     }
 
     func save(to defaults: UserDefaults) {

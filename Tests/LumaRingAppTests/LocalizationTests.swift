@@ -26,7 +26,7 @@ final class LocalizationTests: XCTestCase {
                 for appearance in [NSAppearance.Name.aqua, .darkAqua] {
                     if appearance == .darkAqua && (language != .simplifiedChinese || section != .general) { continue }
                     let host = NSHostingView(rootView: SettingsView(section: section))
-                    let frame = NSRect(x: 0, y: 0, width: 680, height: 690)
+                    let frame = NSRect(x: 0, y: 0, width: 680, height: section == .apps ? 890 : 690)
                     let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
                     window.isReleasedWhenClosed = false
                     window.contentView = host
@@ -62,11 +62,11 @@ final class LocalizationTests: XCTestCase {
         return defaults
     }
 
-    func testMissingAndUnknownLanguagesPreserveChineseDefault() {
+    func testMissingAndUnknownLanguagesDefaultToEnglish() {
         let store = defaults()
-        XCTAssertEqual(AppLanguage.load(from: store), .simplifiedChinese)
+        XCTAssertEqual(AppLanguage.load(from: store), .english)
         store.set("future-language", forKey: AppLanguage.preferenceKey)
-        XCTAssertEqual(AppLanguage.load(from: store), .simplifiedChinese)
+        XCTAssertEqual(AppLanguage.load(from: store), .english)
         XCTAssertEqual(AppLanguage.allCases.map(\.title), ["English", "简体中文"])
     }
 

@@ -208,7 +208,7 @@ struct SettingsView: View {
                     valueLabel(L10n.text("中央文字", "Center text"), "\(preferences.options.centerTitleSize) pt")
                 }
                 Divider()
-                Stepper(value: $preferences.options.appPageSize, in: 4...24) {
+                Stepper(value: $preferences.options.appPageSize, in: Options.appPageSizeRange) {
                     valueLabel(L10n.text("每页应用", "Apps per page"), "\(preferences.options.appPageSize)")
                 }
                 Stepper(value: $preferences.options.windowPageSize, in: RingGeometry.windowPageSizeRange) {
@@ -336,6 +336,9 @@ struct SettingsView: View {
         card(L10n.text("常用应用", "Favorites")) {
             hint(L10n.text("在轮盘中按住 Option 显示，未运行的应用也能打开。", "Hold Option in the ring to show favorites, including apps that aren’t running."))
                 .help(L10n.text("全局轮盘未展开二级轮盘时可用；也可双击中心展开或收起。", "Available when the app ring has no secondary arc open. You can also double-click its center to toggle favorites."))
+            Stepper(value: $preferences.options.launcherPageSize, in: Options.appPageSizeRange) {
+                valueLabel(L10n.text("每页应用", "Apps per page"), "\(preferences.options.launcherPageSize)")
+            }
             ForEach(preferences.options.launcherApps) { app in
                 HStack {
                     Image(nsImage: NSWorkspace.shared.icon(forFile: app.path)).resizable().frame(width: 24, height: 24)

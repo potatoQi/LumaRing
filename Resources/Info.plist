@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>zh_CN</string>
+	<string>en</string>
 	<key>CFBundleDisplayName</key>
 	<string>LumaRing</string>
 	<key>CFBundleName</key>
@@ -27,7 +27,7 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026 LumaRing contributors. MIT License.</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>LumaRing 需要读取所选浏览器的标签页标题和网址，并切换到你选择的标签页。所有数据仅在本机临时使用。</string>
+	<string>LumaRing reads tab titles and URLs in the selected browser so you can switch tabs. This data stays in memory on your Mac.</string>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUAutomaticallyUpdate</key>

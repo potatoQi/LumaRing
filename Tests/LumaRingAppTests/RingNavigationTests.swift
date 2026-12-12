@@ -188,7 +188,9 @@ final class RingNavigationTests: XCTestCase {
 
     @MainActor func testFavoritesPageAndSelectionStaySeparateFromActionRing() {
         let view = RingView()
-        view.reset(apps: apps(2), options: Options())
+        var options = Options()
+        options.launcherPageSize = 12
+        view.reset(apps: apps(2), options: options)
         view.launcherApps = (0..<14).map {
             LauncherRecord(app: LauncherApp(bundleID: "fav.\($0)", name: "Favorite \($0)", path: "/test/\($0).app"),
                            icon: NSImage(), available: $0 != 12)

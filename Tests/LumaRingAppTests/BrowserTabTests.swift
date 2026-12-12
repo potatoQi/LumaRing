@@ -223,7 +223,7 @@ final class BrowserTabTests: XCTestCase {
     }
     func testPermissionDenialHasActionableMessage() {
         let api = BrowserEvents(pid: 42, transport: { _, _ in throw NSError(domain: NSOSStatusErrorDomain, code: -1743) })
-        XCTAssertThrowsError(try api.list(bundleID: edge)) { XCTAssertTrue($0.localizedDescription.contains("应用管理")) }
+        XCTAssertThrowsError(try api.list(bundleID: edge)) { XCTAssertTrue($0.localizedDescription.contains(L10n.text("应用管理", "App Management"))) }
     }
     func testMetadataLimit() throws {
         let result = try client(snapshot((0..<600).map { tab(String($0)) })).list(bundleID: edge)
@@ -284,7 +284,7 @@ final class BrowserTabTests: XCTestCase {
         }
         view.setWindows(.ready(records), for: 100)
         XCTAssertTrue(view.showsWindowArc)
-        XCTAssertEqual(view.message, "7 个标签页")
+        XCTAssertEqual(view.message, L10n.text("7 个标签页", "7 tabs"))
         XCTAssertEqual(view.visibleWindows.count, 6)
         view.changeWindowPage(1)
         XCTAssertEqual(view.visibleWindows.map(\.id), ["6"])

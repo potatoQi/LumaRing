@@ -42,6 +42,11 @@ enum TrackpadTap: Int, Codable, CaseIterable {
 
 struct Options: Codable {
     static let centerTitleSizeRange = 10...16
+    static let appPageSizeRange = 4...24
+    static func boundedAppPageSize(_ count: Int) -> Int {
+        min(appPageSizeRange.upperBound, max(appPageSizeRange.lowerBound, count))
+    }
+
     var theme = AppTheme.system
     var ringMaterial = RingMaterialStyle.defaultValue
     var centerTitleSize = 12
@@ -64,6 +69,7 @@ struct Options: Codable {
     var sortByName = true
     var excludedBundleIDs: [String] = []
     var appPageSize = 12
+    var launcherPageSize = 16
     var windowPageSize = RingGeometry.windowPageSize
     var launcherApps: [LauncherApp] = []
     var appContentModes: [String: AppContentMode] = [:]
@@ -84,7 +90,7 @@ struct Options: Codable {
 
     init() {}
     private enum CodingKeys: String, CodingKey {
-        case theme, ringMaterial, centerTitleSize, loggingEnabled, actionProfiles, actionRingApps, shortcut, actionShortcut, holdToSelect, trackpadTap, threeFingerPinch, ringSize, previews, previewWidth, includeMinimized, sortByName, excludedBundleIDs, appPageSize, windowPageSize, appContentModes, launcherApps
+        case theme, ringMaterial, centerTitleSize, loggingEnabled, actionProfiles, actionRingApps, shortcut, actionShortcut, holdToSelect, trackpadTap, threeFingerPinch, ringSize, previews, previewWidth, includeMinimized, sortByName, excludedBundleIDs, appPageSize, launcherPageSize, windowPageSize, appContentModes, launcherApps
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -111,7 +117,8 @@ struct Options: Codable {
         launcherApps = LauncherApp.unique(try c.decodeIfPresent([LauncherApp].self, forKey: .launcherApps) ?? [])
         let rawModes = try c.decodeIfPresent([String: String].self, forKey: .appContentModes) ?? [:]
         appContentModes = rawModes.mapValues { AppContentMode(rawValue: $0) ?? .windows }
-        appPageSize = min(24, max(4, try c.decodeIfPresent(Int.self, forKey: .appPageSize) ?? 12))
+        appPageSize = Self.boundedAppPageSize(try c.decodeIfPresent(Int.self, forKey: .appPageSize) ?? appPageSize)
+        launcherPageSize = Self.boundedAppPageSize(try c.decodeIfPresent(Int.self, forKey: .launcherPageSize) ?? launcherPageSize)
         windowPageSize = min(RingGeometry.windowPageSizeRange.upperBound, max(RingGeometry.windowPageSizeRange.lowerBound,
             try c.decodeIfPresent(Int.self, forKey: .windowPageSize) ?? RingGeometry.windowPageSize))
     }

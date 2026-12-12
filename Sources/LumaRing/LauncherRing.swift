@@ -2,17 +2,18 @@ import AppKit
 import LumaRingCore
 
 extension RingView {
-    var launcherPages: Int { RingGeometry.pageCount(total: launcherApps.count, size: 12) }
-    var visibleLauncherApps: [LauncherRecord] {
-        Array(launcherApps[RingGeometry.pageRange(page: launcherPage, total: launcherApps.count, size: 12)])
+    var launcherPages: Int { RingGeometry.pageCount(total: launcherApps.count, size: launcherPageSize) }
+    private var launcherRange: Range<Int> {
+        RingGeometry.pageRange(page: launcherPage, total: launcherApps.count, size: launcherPageSize)
     }
+    var visibleLauncherApps: [LauncherRecord] { Array(launcherApps[launcherRange]) }
     func launcherPoint(_ index: Int) -> CGPoint {
-        RingGeometry.point(angle: RingGeometry.angle(index: index, count: visibleLauncherApps.count), radius: RingGeometry.windowRadius)
+        RingGeometry.point(angle: RingGeometry.angle(index: index, count: launcherRange.count), radius: RingGeometry.windowRadius)
     }
     func launcherTarget(at point: CGPoint) -> LauncherRecord? {
-        guard showsLauncher, let index = RingGeometry.index(at: point, count: visibleLauncherApps.count,
+        guard showsLauncher, let index = RingGeometry.index(at: point, count: launcherRange.count,
             inner: RingGeometry.windowInner, outer: RingGeometry.windowOuter) else { return nil }
-        return visibleLauncherApps[index]
+        return launcherApps[launcherRange.lowerBound + index]
     }
     func updateOption(pressed: Bool, allowEntry: Bool = true) {
         guard pressed != optionPressed else { return }
@@ -88,30 +89,38 @@ extension RingView {
         let dark = NSAppearance.currentDrawing().bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         let center = RingGeometry.center
         let disk = NSBezierPath(ovalIn: NSRect(x: center.x - 118, y: center.y - 118, width: 236, height: 236))
-        launcherInnerArtwork?(launcherPages > 1)
+        let visible = visibleLauncherApps
+        let compact = visible.count > 16
+        let selected = visible.first { $0.app.id == hoveredLauncher }
+        let showActions = launcherInnerArtwork != nil && !compact
+        if showActions { launcherInnerArtwork?(launcherPages > 1) }
         (dark ? NSColor.darkGray : NSColor.lightGray)
-            .withAlphaComponent(launcherInnerArtwork == nil ? 0.85 : 0.30).setFill(); disk.fill()
+            .withAlphaComponent(showActions ? 0.30 : 0.85).setFill(); disk.fill()
         let paragraph = NSMutableParagraphStyle(); paragraph.alignment = .center; paragraph.lineBreakMode = .byTruncatingTail
         func text(_ value: String, rect: NSRect, size: CGFloat, color: NSColor = .labelColor) {
             (value as NSString).draw(in: rect, withAttributes: [.font: NSFont.systemFont(ofSize: size), .foregroundColor: color, .paragraphStyle: paragraph])
         }
-        let title = visibleLauncherApps.first { $0.app.id == hoveredLauncher }?.app.name ?? L10n.text("常用应用", "Favorites")
-        if launcherInnerArtwork == nil { RingCenterLabel.draw(title: title,
+        let title = selected?.app.name ?? L10n.text("常用应用", "Favorites")
+        if !showActions { RingCenterLabel.draw(title: title,
             detail: launcherApps.isEmpty ? L10n.text("在设置中添加应用", "Add apps in Settings") : (launcherPinned ? L10n.text("双击中心返回", "Double-click") : L10n.text("松开 ⌥ 返回", "Release ⌥")),
             paging: launcherPages > 1) }
         if launcherPages > 1 { RingCenterLabel.page("‹  \(launcherPage + 1)/\(launcherPages)  ›", in: NSRect(x: 215, y: 207, width: 50, height: 15)) }
-        for (index, record) in visibleLauncherApps.enumerated() {
+        let iconSize: CGFloat = visible.count <= 14 ? 34 : 30
+        let labelWidth: CGFloat = visible.count <= 14 ? 64 : 52
+        for (index, record) in visible.enumerated() {
             if record.app.id == hoveredLauncher, let context = NSGraphicsContext.current?.cgContext {
                 NSGraphicsContext.saveGraphicsState()
                 NSColor.controlAccentColor.withAlphaComponent(dark ? 0.25 : 0.12).setFill()
-                context.addPath(RingGeometry.sectorPath(index: index, count: visibleLauncherApps.count,
+                context.addPath(RingGeometry.sectorPath(index: index, count: visible.count,
                     inner: RingGeometry.windowInner, outer: RingGeometry.windowOuter)); context.fillPath()
                 NSGraphicsContext.restoreGraphicsState()
             }
             let p = launcherPoint(index)
-            record.icon.draw(in: NSRect(x: p.x - 17, y: p.y - 12, width: 34, height: 34),
+            let icon = NSRect(x: p.x - iconSize / 2, y: p.y - iconSize / 2 + (compact ? 0 : 5), width: iconSize, height: iconSize)
+            record.icon.draw(in: icon,
                 from: .zero, operation: .sourceOver, fraction: record.available ? 1 : 0.25)
-            text(record.app.name, rect: NSRect(x: p.x - 32, y: p.y - 29, width: 64, height: 13), size: 9,
+            if compact { continue }
+            text(record.app.name, rect: NSRect(x: p.x - labelWidth / 2, y: icon.minY - 17, width: labelWidth, height: 13), size: 9,
                  color: record.available ? .labelColor : .tertiaryLabelColor)
         }
     }

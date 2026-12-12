@@ -135,7 +135,8 @@ import LumaRingCore
         let p = windowPoint(index)
         return window.convertToScreen(convert(NSRect(x: p.x - 35, y: p.y - 29, width: 70, height: 58), to: nil))
     }
-    var appPageSize: Int { min(24, max(4, options.appPageSize)) }
+    var appPageSize: Int { Options.boundedAppPageSize(options.appPageSize) }
+    var launcherPageSize: Int { Options.boundedAppPageSize(options.launcherPageSize) }
     var windowPageSize: Int {
         min(RingGeometry.windowPageSizeRange.upperBound, max(RingGeometry.windowPageSizeRange.lowerBound, options.windowPageSize))
     }
@@ -670,9 +671,9 @@ import LumaRingCore
             pendingSecondary = false
             if showsLauncher {
                 let current = launcherApps.firstIndex { $0.app.id == hoveredLauncher }
-                guard let next = RingNavigation.next(current: current, pageStart: launcherPage * 12,
+                guard let next = RingNavigation.next(current: current, pageStart: launcherPage * launcherPageSize,
                     total: launcherApps.count, direction: direction) else { return }
-                launcherPage = next / 12
+                launcherPage = next / launcherPageSize
                 hoveredLauncher = launcherApps[next].app.id
                 refresh()
             } else if keyboardSecondary || hoveredWindow != nil {

@@ -18,10 +18,50 @@ final class LauncherTests: XCTestCase {
     func testOldPreferencesDefaultToEmptyAndRoundTripPreservesOrder() throws {
         let old = try JSONDecoder().decode(Options.self, from: Data("{}".utf8))
         XCTAssertTrue(old.launcherApps.isEmpty)
+        XCTAssertEqual(old.launcherPageSize, 16)
         var options = old; options.launcherApps = records().map(\.app)
+        options.launcherPageSize = 20
         let decoded = try JSONDecoder().decode(Options.self, from: JSONEncoder().encode(options))
+        XCTAssertEqual(decoded.launcherPageSize, 20)
+        XCTAssertEqual(decoded.appPageSize, 12)
         XCTAssertEqual(decoded.launcherApps, options.launcherApps)
         XCTAssertEqual(LauncherApp.unique(options.launcherApps + options.launcherApps), options.launcherApps)
+    }
+    func testLauncherPageSizeClampsSavedValues() throws {
+        for (saved, expected) in [(0, 4), (25, 24)] {
+            let data = Data(#"{"launcherPageSize":\#(saved)}"#.utf8)
+            XCTAssertEqual(try JSONDecoder().decode(Options.self, from: data).launcherPageSize, expected)
+        }
+    }
+    @MainActor func testDefaultAndLargerLauncherPagesFitFavoritesAndAcceptClicks() async {
+        for count in [13, 16, 24] {
+            let view = view(count)
+            if count == 24 { view.options.launcherPageSize = 24 }
+            view.updateOption(pressed: true)
+            XCTAssertEqual(view.launcherPages, 1)
+            XCTAssertEqual(view.visibleLauncherApps.count, count)
+            var launched: [String] = []
+            view.onLaunchApp = { launched.append($0.id) }
+            for index in 0..<count {
+                let point = view.launcherPoint(index)
+                view.beginPointer(at: point)
+                view.endPointer(at: point)
+            }
+            XCTAssertEqual(launched, view.launcherApps.map(\.app.id))
+        }
+    }
+    @MainActor func testLauncherKeyboardRespectsDefaultPageBoundary() async {
+        let view = view(18)
+        view.updateOption(pressed: true)
+        view.changeLauncherPage(1)
+        view.navigate(.step(1))
+        XCTAssertEqual(view.hoveredLauncher, "test.launch.16")
+        view.navigate(.step(-1))
+        XCTAssertEqual(view.launcherPage, 0)
+        XCTAssertEqual(view.hoveredLauncher, "test.launch.15")
+        view.navigate(.step(1))
+        XCTAssertEqual(view.launcherPage, 1)
+        XCTAssertEqual(view.visibleLauncherApps.map(\.app.id), ["test.launch.16", "test.launch.17"])
     }
     @MainActor func testInvocationOptionRequiresReleaseAndFreshPress() async {
         let view = view()
@@ -83,6 +123,7 @@ final class LauncherTests: XCTestCase {
     }
     @MainActor func testPagingEmptyMissingAppsAndReset() async {
         let view = view(25)
+        view.options.launcherPageSize = 12
         view.updateOption(pressed: true)
         XCTAssertEqual(view.visibleLauncherApps.count, 12)
         view.changeLauncherPage(2)
@@ -179,7 +220,7 @@ final class LauncherTests: XCTestCase {
         guard let directory = ProcessInfo.processInfo.environment["LUMARING_SNAPSHOT_DIR"] else { return }
         _ = NSApplication.shared
         try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
-        let view = view(14)
+        let view = view(24)
         let samples = ["/System/Applications/Notes.app", "/System/Applications/Preview.app",
                        "/System/Applications/Utilities/Terminal.app", "/System/Library/CoreServices/Finder.app"]
         view.launcherApps = view.launcherApps.enumerated().map { index, record in
@@ -187,22 +228,27 @@ final class LauncherTests: XCTestCase {
             let app = LauncherApp(bundleID: record.app.bundleID, name: URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent, path: path)
             return LauncherRecord(app: app, icon: NSWorkspace.shared.icon(forFile: path), available: true)
         }
-        view.apps = (0..<6).map { index in
-            let path = samples[index % samples.count]
-            return AppRecord(pid: pid_t(100 + index), bundleID: "test.primary.\(index)", name: "Primary", icon: NSWorkspace.shared.icon(forFile: path))
-        }
-        let panel = NSWindow(contentRect: view.frame, styleMask: [.borderless], backing: .buffered, defer: false)
-        panel.contentView = view
         view.updateOption(pressed: true)
-        for theme in [NSAppearance.Name.aqua, .darkAqua] {
-            view.appearance = NSAppearance(named: theme)
-            view.updateHover(at: view.launcherPoint(1))
-            view.refresh(); view.layoutSubtreeIfNeeded(); view.displayIfNeeded()
-            let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-            view.cacheDisplay(in: view.bounds, to: bitmap)
-            let data = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
-            try data.write(to: URL(fileURLWithPath: directory).appendingPathComponent("launcher-\(theme.rawValue).png"))
+        for size in [12, 13, 16, 17, 24] {
+            view.options.launcherPageSize = size
+            for theme in [NSAppearance.Name.aqua, .darkAqua] {
+                view.updateHover(at: view.launcherPoint(1))
+                let bitmap = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 960, pixelsHigh: 960,
+                    bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+                let context = try XCTUnwrap(NSGraphicsContext(bitmapImageRep: bitmap))
+                let appearance = try XCTUnwrap(NSAppearance(named: theme))
+                NSGraphicsContext.saveGraphicsState()
+                NSGraphicsContext.current = context
+                context.cgContext.scaleBy(x: 2, y: 2)
+                appearance.performAsCurrentDrawingAppearance {
+                    NSColor.windowBackgroundColor.setFill()
+                    view.bounds.fill()
+                    view.drawLauncher()
+                }
+                NSGraphicsContext.restoreGraphicsState()
+                let data = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+                try data.write(to: URL(fileURLWithPath: directory).appendingPathComponent("launcher-\(size)-\(theme.rawValue).png"))
+            }
         }
-        panel.contentView = nil
     }
 }
